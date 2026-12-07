@@ -3,7 +3,9 @@
 //
 // Messages (JSON text frames):
 //   {"type":"status","status":"waiting|connected|disconnected|denied|unavailable|error: ..."}
-//   {"type":"motion","pitch":r,"roll":r,"yaw":r,"qx":..,"qy":..,"qz":..,"qw":..}   (radians)
+//   {"type":"motion","pitch":r,"roll":r,"yaw":r,"qx":..,"qy":..,"qz":..,"qw":..,"up":g}
+//   angles in radians; "up" = your head's linear acceleration straight up (in g,
+//   gravity removed). A jump shows as a sharp positive spike, then ~-1 in the air.
 
 import CoreMotion
 import Foundation
@@ -141,10 +143,15 @@ final class Bridge: NSObject, CMHeadphoneMotionManagerDelegate {
             if self.status != "connected" { self.setStatus("connected") }
             let a = data.attitude
             let q = a.quaternion
+            // Project the user acceleration onto "up" (gravity points down).
+            let g = data.gravity
+            let ua = data.userAcceleration
+            let gLen = max(1e-6, sqrt(g.x * g.x + g.y * g.y + g.z * g.z))
+            let up = -(ua.x * g.x + ua.y * g.y + ua.z * g.z) / gLen
             let json = String(
                 format:
-                    "{\"type\":\"motion\",\"pitch\":%.5f,\"roll\":%.5f,\"yaw\":%.5f,\"qx\":%.5f,\"qy\":%.5f,\"qz\":%.5f,\"qw\":%.5f}",
-                a.pitch, a.roll, a.yaw, q.x, q.y, q.z, q.w
+                    "{\"type\":\"motion\",\"pitch\":%.5f,\"roll\":%.5f,\"yaw\":%.5f,\"qx\":%.5f,\"qy\":%.5f,\"qz\":%.5f,\"qw\":%.5f,\"up\":%.4f}",
+                a.pitch, a.roll, a.yaw, q.x, q.y, q.z, q.w, up
             )
             self.broadcast(json)
         }

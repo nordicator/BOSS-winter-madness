@@ -10,17 +10,30 @@ export type Bulldog = {
   /** slide the whole head in the view plane */
   setPosition(x: number, y: number): void;
   setVisible(visible: boolean): void;
+  /** raise the camera (world units) so a jumping dog stays in frame */
+  setCameraLift(lift: number): void;
   /** knock the head back; side is -1..1 for which way it gets shoved */
   impact(strength: number, side: number): void;
-  /** face center in world space, for snowball hits */
-  hit: { x: number; y: number; z: number; radius: number };
+  /**
+   * Head hitbox in world space, for snowball hits: an ellipse in the face plane
+   * (z) centered at (x, y) with half-width halfW (cheeks included) and half-height halfH.
+   */
+  hit: { x: number; y: number; z: number; radius: number; halfW: number; halfH: number };
   scene: THREE.Scene;
   tickWorld(dt: number): void;
+  /** Compile shaders for everything currently visible, so first use doesn't hitch. */
+  warmup(): void;
   render(): void;
   dispose(): void;
 };
 
-const DOG_SCALE = 0.78;
+const DOG_SCALE = 0.64;
+// Head extents in head-local units (before DOG_SCALE): skull + cheeks are ~±1.2 wide,
+// jowls to brow ~±1.0 tall, centered a touch above the origin.
+const HEAD_HALF_W = 1.18;
+const HEAD_HALF_H = 0.98;
+const HEAD_CENTER_Y = 0.08;
+const FACE_Z = 0.85;
 const BASE_Y = 1.2;
 
 type V3 = [number, number, number];
@@ -28,7 +41,7 @@ type V3 = [number, number, number];
 export function createBulldog(canvas: HTMLCanvasElement): Bulldog {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.setClearColor(0xdfe6ec, 1);
+  renderer.setClearColor(0xe9d9dc, 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
@@ -37,14 +50,14 @@ export function createBulldog(canvas: HTMLCanvasElement): Bulldog {
 
   const scene = new THREE.Scene();
   const winter: Winter = buildWinter(scene);
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 120);
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 700);
   // Behind the head, looking down the four lanes.
   camera.position.set(0, 2.65, -4.7);
   camera.lookAt(0, 1.15, 10);
 
   scene.add(new THREE.AmbientLight(0xfff6ee, 0.55));
-  scene.add(new THREE.HemisphereLight(0xcfe0f0, 0xf2f4f6, 0.75));
-  const key = new THREE.DirectionalLight(0xfffaf2, 1.7);
+  scene.add(new THREE.HemisphereLight(0xc4d4ee, 0xf4e6e0, 0.8));
+  const key = new THREE.DirectionalLight(0xffe6cc, 1.6);
   key.position.set(-3, 9, -2);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
@@ -61,6 +74,132 @@ export function createBulldog(canvas: HTMLCanvasElement): Bulldog {
   fill.position.set(4, 3, 10);
   scene.add(fill);
 
+  const body = new THREE.Group();
+  body.scale.setScalar(DOG_SCALE);
+  body.position.y = BASE_Y;
+  scene.add(body);
+
+  const neck: V3 = [0, -0.9, 0];
+  const pivot = new THREE.Group();
+  pivot.position.set(...neck);
+  pivot.rotation.order = "YXZ";
+  body.add(pivot);
+
+  const head = buildBulldogHead();
+  head.position.set(-neck[0], -neck[1], -neck[2]);
+  pivot.add(head);
+
+
+  const resize = () => {
+    const parent = canvas.parentElement;
+    if (!parent) return;
+    const w = parent.clientWidth;
+    const h = parent.clientHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / Math.max(h, 1);
+    camera.updateProjectionMatrix();
+  };
+  resize();
+  const ro = new ResizeObserver(resize);
+  if (canvas.parentElement) ro.observe(canvas.parentElement);
+
+  const hit = {
+    x: 0,
+    y: BASE_Y + HEAD_CENTER_Y * DOG_SCALE,
+    z: FACE_Z * DOG_SCALE,
+    radius: HEAD_HALF_W * DOG_SCALE,
+    halfW: HEAD_HALF_W * DOG_SCALE,
+    halfH: HEAD_HALF_H * DOG_SCALE,
+  };
+
+  // Knockback spring: a hit snaps the head back and it wobbles home.
+  const base = { yaw: 0, pitch: 0, roll: 0 };
+  let kick = 0;
+  let kickVel = 0;
+  let kickSide = 0;
+  let bodyX = 0;
+  let bodyY = 0;
+  const applyPose = () => {
+    pivot.rotation.set(base.pitch - kick * 0.55, base.yaw + kick * kickSide * 0.25, base.roll + kick * kickSide * 0.35);
+    body.position.set(bodyX, BASE_Y + bodyY + kick * 0.05, -kick * 0.35);
+  };
+
+  return {
+    hit,
+    scene,
+    setPose(yaw, pitch, roll) {
+      base.yaw = yaw;
+      base.pitch = pitch;
+      base.roll = roll;
+      applyPose();
+    },
+    setPosition(x, y) {
+      bodyX = x;
+      bodyY = y;
+      applyPose();
+      hit.x = x;
+      hit.y = BASE_Y + y + HEAD_CENTER_Y * DOG_SCALE;
+      hit.z = FACE_Z * DOG_SCALE;
+    },
+    setVisible(visible) {
+      body.visible = visible;
+    },
+    setCameraLift(lift) {
+      camera.position.y = 2.65 + lift;
+      camera.lookAt(0, 1.15 + lift * 0.8, 10);
+    },
+    impact(strength, side) {
+      kickVel += strength * 9;
+      kickSide = side;
+    },
+    tickWorld(dt) {
+      winter.update(dt);
+      // Underdamped so it bounces a little after the hit.
+      const steps = 2;
+      const h = dt / steps;
+      for (let i = 0; i < steps; i++) {
+        kickVel += (-kick * 140 - kickVel * 9) * h;
+        kick += kickVel * h;
+      }
+      applyPose();
+    },
+    render() {
+      renderer.render(scene, camera);
+    },
+    warmup() {
+      renderer.compile(scene, camera);
+    },
+    dispose() {
+      ro.disconnect();
+      const geos = new Set<THREE.BufferGeometry>();
+      const mats = new Set<THREE.Material>();
+      scene.traverse((obj) => {
+        if (obj instanceof THREE.Mesh || obj instanceof THREE.Points) {
+          geos.add(obj.geometry);
+          const material = obj.material;
+          const list = Array.isArray(material) ? material : [material];
+          list.forEach((m) => mats.add(m));
+        }
+      });
+      geos.forEach((g) => g.dispose());
+      mats.forEach((m) => {
+        const mapped = m as THREE.MeshStandardMaterial;
+        mapped.map?.dispose();
+        m.dispose();
+      });
+      renderer.dispose();
+    },
+  };
+}
+
+/**
+ * The bulldog head on its own: faces +Z, origin at the skull's center, neck at y≈-1.
+ * Used for the player and for the little NPC dogs (cannon crews, the pilot).
+ */
+export function buildBulldogHead(
+  opts: { scarf?: boolean; scarfColor?: number; detail?: number } = {},
+) {
+  const { scarf = true, scarfColor = 0xd0122d, detail = 48 } = opts;
   const fur = new THREE.MeshStandardMaterial({ color: 0x8a8f96, roughness: 0.9 });
   const furLight = new THREE.MeshStandardMaterial({ color: 0xa3a8b0, roughness: 0.88 });
   const furDark = new THREE.MeshStandardMaterial({ color: 0x5c6168, roughness: 0.95 });
@@ -90,7 +229,7 @@ export function createBulldog(canvas: HTMLCanvasElement): Bulldog {
     clearcoat: 0.4,
   });
 
-  const sphere = new THREE.SphereGeometry(1, 48, 36);
+  const sphere = new THREE.SphereGeometry(1, detail, Math.round(detail * 0.75));
   const add = (parent: THREE.Object3D, mesh: THREE.Mesh) => {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -111,20 +250,7 @@ export function createBulldog(canvas: HTMLCanvasElement): Bulldog {
     return add(parent, mesh);
   };
 
-  const body = new THREE.Group();
-  body.scale.setScalar(DOG_SCALE);
-  body.position.y = BASE_Y;
-  scene.add(body);
-
-  const neck: V3 = [0, -0.9, 0];
-  const pivot = new THREE.Group();
-  pivot.position.set(...neck);
-  pivot.rotation.order = "YXZ";
-  body.add(pivot);
-
   const head = new THREE.Group();
-  head.position.set(-neck[0], -neck[1], -neck[2]);
-  pivot.add(head);
 
   // Wide flat skull. A bulldog head is broader than it is long.
   blob(head, fur, [0, 0.12, -0.08], [1.22, 0.9, 0.82]);
@@ -197,7 +323,8 @@ export function createBulldog(canvas: HTMLCanvasElement): Bulldog {
   blob(head, fur, [0, -1.15, -0.05], [0.55, 0.38, 0.45]);
 
   // Scarf, hanging down the back so it reads from behind the head.
-  const scarfMat = new THREE.MeshStandardMaterial({ color: 0xd0122d, roughness: 0.7 });
+  if (!scarf) return head;
+  const scarfMat = new THREE.MeshStandardMaterial({ color: scarfColor, roughness: 0.7 });
   const scarfStripe = new THREE.MeshStandardMaterial({ color: 0xfff6ee, roughness: 0.65 });
   const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.1, 8, 18), scarfMat);
   wrap.rotation.x = Math.PI / 2;
@@ -207,91 +334,5 @@ export function createBulldog(canvas: HTMLCanvasElement): Bulldog {
   blob(head, scarfStripe, [0.05, -1.18, -0.34], [0.13, 0.07, 0.08]);
   blob(head, scarfStripe, [0.05, -1.4, -0.34], [0.13, 0.07, 0.08]);
   blob(head, scarfMat, [-0.12, -1.2, -0.28], [0.1, 0.28, 0.06], [0, 0, 0.4]);
-
-  const resize = () => {
-    const parent = canvas.parentElement;
-    if (!parent) return;
-    const w = parent.clientWidth;
-    const h = parent.clientHeight;
-    renderer.setSize(w, h, false);
-    camera.aspect = w / Math.max(h, 1);
-    camera.updateProjectionMatrix();
-  };
-  resize();
-  const ro = new ResizeObserver(resize);
-  if (canvas.parentElement) ro.observe(canvas.parentElement);
-
-  const hit = { x: 0, y: BASE_Y + 0.15, z: 0.7, radius: 0.62 };
-
-  // Knockback spring: a hit snaps the head back and it wobbles home.
-  const base = { yaw: 0, pitch: 0, roll: 0 };
-  let kick = 0;
-  let kickVel = 0;
-  let kickSide = 0;
-  let bodyX = 0;
-  let bodyY = 0;
-  const applyPose = () => {
-    pivot.rotation.set(base.pitch - kick * 0.55, base.yaw + kick * kickSide * 0.25, base.roll + kick * kickSide * 0.35);
-    body.position.set(bodyX, BASE_Y + bodyY + kick * 0.05, -kick * 0.35);
-  };
-
-  return {
-    hit,
-    scene,
-    setPose(yaw, pitch, roll) {
-      base.yaw = yaw;
-      base.pitch = pitch;
-      base.roll = roll;
-      applyPose();
-    },
-    setPosition(x, y) {
-      bodyX = x;
-      bodyY = y;
-      applyPose();
-      hit.x = x;
-      hit.y = BASE_Y + y + 0.15;
-      hit.z = 0.7;
-    },
-    setVisible(visible) {
-      body.visible = visible;
-    },
-    impact(strength, side) {
-      kickVel += strength * 9;
-      kickSide = side;
-    },
-    tickWorld(dt) {
-      winter.update(dt);
-      // Underdamped so it bounces a little after the hit.
-      const steps = 2;
-      const h = dt / steps;
-      for (let i = 0; i < steps; i++) {
-        kickVel += (-kick * 140 - kickVel * 9) * h;
-        kick += kickVel * h;
-      }
-      applyPose();
-    },
-    render() {
-      renderer.render(scene, camera);
-    },
-    dispose() {
-      ro.disconnect();
-      const geos = new Set<THREE.BufferGeometry>();
-      const mats = new Set<THREE.Material>();
-      scene.traverse((obj) => {
-        if (obj instanceof THREE.Mesh || obj instanceof THREE.Points) {
-          geos.add(obj.geometry);
-          const material = obj.material;
-          const list = Array.isArray(material) ? material : [material];
-          list.forEach((m) => mats.add(m));
-        }
-      });
-      geos.forEach((g) => g.dispose());
-      mats.forEach((m) => {
-        const mapped = m as THREE.MeshStandardMaterial;
-        mapped.map?.dispose();
-        m.dispose();
-      });
-      renderer.dispose();
-    },
-  };
+  return head;
 }
