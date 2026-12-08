@@ -393,9 +393,8 @@
 .footer,
 .help,
 .debug {
-  background: rgba(255, 251, 249, 0.74);
-  backdrop-filter: blur(14px) saturate(1.4);
-  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  /* Solid, not backdrop-filter: blurring the live 3D canvas every frame tanks FPS. */
+  background: rgba(255, 251, 249, 0.9);
   border: 1px solid rgba(255, 255, 255, 0.65);
   box-shadow:
     0 1px 2px rgba(31, 42, 53, 0.06),
@@ -464,9 +463,7 @@
   white-space: nowrap;
   pointer-events: none;
   color: #1f2a35;
-  background: rgba(255, 251, 249, 0.74);
-  backdrop-filter: blur(14px) saturate(1.4);
-  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  background: rgba(255, 251, 249, 0.9);
   border: 1px solid rgba(255, 255, 255, 0.65);
   box-shadow: 0 8px 24px rgba(31, 42, 53, 0.1);
   animation: banner 1800ms ease-out forwards;

@@ -39,14 +39,25 @@ const BASE_Y = 1.2;
 type V3 = [number, number, number];
 
 export function createBulldog(canvas: HTMLCanvasElement): Bulldog {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  // On Retina screens MSAA on top of 2x resolution is mostly wasted work.
+  const dpr = window.devicePixelRatio || 1;
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: dpr < 1.5,
+    powerPreference: "high-performance",
+  });
+  // Start a bit under full Retina; the frame-time check in render() drops it further
+  // on slower Macs.
+  const MAX_RATIO = Math.min(dpr, 1.5);
+  const MIN_RATIO = 0.75;
+  let ratio = MAX_RATIO;
+  renderer.setPixelRatio(ratio);
   renderer.setClearColor(0xe9d9dc, 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap; // PCFSoft costs a lot more per pixel
 
   const scene = new THREE.Scene();
   const winter: Winter = buildWinter(scene);
@@ -89,6 +100,10 @@ export function createBulldog(canvas: HTMLCanvasElement): Bulldog {
   head.position.set(-neck[0], -neck[1], -neck[2]);
   pivot.add(head);
 
+
+  let lastFrame = performance.now();
+  let frameSum = 0;
+  let frameCount = 0;
 
   const resize = () => {
     const parent = canvas.parentElement;
@@ -165,6 +180,25 @@ export function createBulldog(canvas: HTMLCanvasElement): Bulldog {
     },
     render() {
       renderer.render(scene, camera);
+      // Adaptive resolution: average frame time over ~1s; if we're under ~50fps,
+      // render fewer pixels. Only ever steps down, so it can't flicker back and forth.
+      const now = performance.now();
+      const dt = now - lastFrame;
+      lastFrame = now;
+      if (dt > 0 && dt < 100) {
+        // (Skip long gaps: tab switches, pauses.)
+        frameSum += dt;
+        frameCount++;
+      }
+      if (frameCount >= 60) {
+        const avg = frameSum / frameCount;
+        frameSum = 0;
+        frameCount = 0;
+        if (avg > 20 && ratio > MIN_RATIO) {
+          ratio = Math.max(MIN_RATIO, ratio - 0.25);
+          renderer.setPixelRatio(ratio);
+        }
+      }
     },
     warmup() {
       renderer.compile(scene, camera);
