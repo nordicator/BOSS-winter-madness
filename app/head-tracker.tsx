@@ -1168,20 +1168,26 @@ export default function HeadTracker() {
           const filters: string[] = [];
           // (Ice deliberately adds no CSS filters: filtering the canvas every frame is costly.)
           if (f > 0.001) {
-            filters.push(`blur(${(1.4 * f).toFixed(2)}px)`);
+            // (No blur: a full-screen blur on the canvas every frame is what tanks FPS.)
             filters.push(`hue-rotate(${(Math.sin(time * 1.1) * 45 * f).toFixed(1)}deg)`);
             filters.push(`saturate(${(1 + 0.5 * f).toFixed(3)})`);
           }
           el.style.filter = filters.join(" ");
         }
-        if (tint) tint.style.opacity = String(0.45 * f);
+        if (tint) {
+          tint.style.opacity = String(0.45 * f);
+          tint.style.visibility = f > 0.001 ? "visible" : "hidden";
+        }
         dizzyShown = true;
       } else if (dizzyShown) {
         if (el) {
           el.style.transform = "";
           el.style.filter = "";
         }
-        if (tint) tint.style.opacity = "0";
+        if (tint) {
+          tint.style.opacity = "0";
+          tint.style.visibility = "hidden";
+        }
         dizzyShown = false;
       }
     };
