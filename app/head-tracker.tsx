@@ -30,6 +30,15 @@ const EVIL_SPEED = 1.1; // × normal speed
 const BLACKOUT_SECONDS = 0.9;
 const GOLD_CHANCE = 0.12;
 const COAL_CHANCE = 0.18;
+// Coal gets rarer late in the round (busy screen + dizzy = rough FPS and a hit chain).
+// Tapers linearly from COAL_CHANCE at COAL_TAPER_START down to COAL_CHANCE_END.
+const COAL_TAPER_START = 60;
+const COAL_TAPER_END = 105;
+const COAL_CHANCE_END = 0.08;
+const coalChanceAt = (t: number) => {
+  const k = Math.max(0, Math.min(1, (t - COAL_TAPER_START) / (COAL_TAPER_END - COAL_TAPER_START)));
+  return COAL_CHANCE + (COAL_CHANCE_END - COAL_CHANCE) * k;
+};
 // Ice shards: fast, low, no arc. Phase in after ICE_START seconds up to ICE_MAX_CHANCE.
 const ICE_START = 40;
 const ICE_MAX_CHANCE = 0.06;
@@ -87,7 +96,7 @@ const COMBO_WINDOW = 7;
 
 const WHITEOUT_SECONDS = 1; // snowball to the face
 const ICE_FX_SECONDS = 1.5; // ice shard to the face: frozen screen that melts away
-const DIZZY_SECONDS = 3.2; // coal to the face
+const DIZZY_SECONDS = 2.4; // coal to the face
 
 type Phase = "ready" | "playing" | "over";
 type Popup = { id: number; text: string; good: boolean };
@@ -852,12 +861,13 @@ export default function HeadTracker() {
 
     const pickKind = (): Kind => {
       const iceChance = elapsed < ICE_START ? 0 : Math.min(ICE_MAX_CHANCE, ((elapsed - ICE_START) / 60) * ICE_MAX_CHANCE);
+      const coalChance = coalChanceAt(elapsed);
       const roll = Math.random();
       if (roll < GOLD_CHANCE) return "gold";
-      if (roll < GOLD_CHANCE + COAL_CHANCE) return "coal";
+      if (roll < GOLD_CHANCE + coalChance) return "coal";
       // At most one ice shard on its way at a time.
       const iceLive = balls.some((b) => b.kind === "ice") || pending.some((p) => p.kind === "ice");
-      if (!iceLive && roll < GOLD_CHANCE + COAL_CHANCE + iceChance) return "ice";
+      if (!iceLive && roll < GOLD_CHANCE + coalChance + iceChance) return "ice";
       return "snow";
     };
 
