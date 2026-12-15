@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Boss Winter Madness: Point System</title>
+<style>
+  @page { size: Letter; margin: 0.6in; }
+  * { box-sizing: border-box; }
+  body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: #1f2a35; margin: 0; font-size: 12pt; line-height: 1.35; }
+  h1 { font-size: 26pt; margin: 0 0 2pt; letter-spacing: -0.5pt; }
+  .sub { font-size: 12pt; color: #556; margin: 0 0 16pt; }
+  h2 { font-size: 13pt; text-transform: uppercase; letter-spacing: 1pt; color: #556; margin: 18pt 0 6pt; border-bottom: 1.5pt solid #1f2a35; padding-bottom: 3pt; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 7pt 6pt; border-bottom: 0.75pt solid #d5dbe1; vertical-align: middle; }
+  td.icon { width: 34pt; text-align: center; }
+  td.name { width: 120pt; font-weight: 700; }
+  td.pts { width: 62pt; text-align: right; font-weight: 800; font-size: 15pt; font-variant-numeric: tabular-nums; }
+  .good { color: #1d7a3a; } .bad { color: #b3261e; } .zero { color: #778; }
+  td.what { color: #333; }
+  .sw { display: inline-block; width: 18pt; height: 18pt; border-radius: 50%; vertical-align: middle;
+        -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .time { box-shadow: inset 0 0 0 1.5pt rgba(31,42,53,.55); background: conic-gradient(rgba(31,42,53,.55) 0 25%, transparent 25%); }
+  .snow { background: #fff; box-shadow: inset 0 0 0 1pt rgba(31,42,53,.35); }
+  .ice { background: linear-gradient(135deg, #e8f6ff, #8fd0ff 55%, #4fa3e8); border-radius: 3pt; transform: rotate(45deg) scale(.8); }
+  .coal { background: #1b1b1e; box-shadow: inset 0 -2pt 0 #6a1408; border-radius: 3pt; }
+  .evil { background: radial-gradient(circle at 35% 35%, #3a3346, #0d0b12 60%); box-shadow: 0 0 0 3pt rgba(90,20,120,.3); }
+  .gold { background: radial-gradient(circle at 35% 35%, #ffe6a0, #f2b230 60%, #c78a12); }
+  .rainbow { background: conic-gradient(#ff5d5d, #ffb84d, #ffe95c, #5fdc7a, #4fb6ff, #9c6bff, #ff5d5d); }
+  .giant { width: 26pt; height: 26pt; background: radial-gradient(circle at 35% 35%, #fff, #dfe8f0 70%, #b9c6d2); box-shadow: inset 0 0 0 1pt rgba(31,42,53,.3); }
+  .combo td { padding: 5pt 6pt; }
+  .combo th { text-align: left; font-size: 10pt; color: #556; padding: 4pt 6pt; border-bottom: 0.75pt solid #1f2a35; }
+  .combo td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  ul { margin: 4pt 0 0; padding-left: 16pt; } li { margin: 3pt 0; }
+  .cols { display: flex; gap: 18pt; } .cols > div { flex: 1; }
+  .foot { margin-top: 16pt; font-size: 9.5pt; color: #778; }
+</style>
+</head>
+<body>
+  <h1>Boss Winter Madness</h1>
+  <p class="sub">Point system · 45-second round · tilt your head to move, jump for the finale</p>
+
+  <h2>What everything is worth</h2>
+  <table>
+    <tr><td class="icon"><span class="sw time"></span></td><td class="name">Staying in the game</td><td class="pts good">+1</td><td class="what">Every half second you're playing (about +90 over a full round)</td></tr>
+    <tr><td class="icon"><span class="sw gold"></span></td><td class="name">Gold ball</td><td class="pts good">+5</td><td class="what">Catch it with your face. Starts or grows a combo</td></tr>
+    <tr><td class="icon"><span class="sw rainbow"></span></td><td class="name">Rainbow ball</td><td class="pts good">+10</td><td class="what">Dropped by the bulldog pilot's plane. Fast and zigzags. One is guaranteed each round, up to 3 max. Grows a combo</td></tr>
+    <tr><td class="icon"><span class="sw giant"></span></td><td class="name">The Big One (finale)</td><td class="pts good">+20</td><td class="what">Covers every lane at the end of the round. Jump for real (or press ↑ / W) when it says <b>JUMP!</b> to clear it</td></tr>
+    <tr><td class="icon"></td><td class="name">Flattened by the Big One</td><td class="pts zero">0</td><td class="what">Mistimed the jump. No penalty, but no +20</td></tr>
+    <tr><td class="icon"><span class="sw snow"></span></td><td class="name">Snowball</td><td class="pts bad">−3</td><td class="what">Whites out your screen for a moment</td></tr>
+    <tr><td class="icon"><span class="sw ice"></span></td><td class="name">Ice shard</td><td class="pts bad">−5</td><td class="what">Fast and low. Freezes your screen (brain freeze)</td></tr>
+    <tr><td class="icon"><span class="sw coal"></span></td><td class="name">Coal</td><td class="pts bad">−10</td><td class="what">Makes you dizzy for a couple of seconds</td></tr>
+    <tr><td class="icon"><span class="sw evil"></span></td><td class="name">Evil snowball</td><td class="pts bad">−15</td><td class="what">Dropped by the villain plane, zigzags at you, blacks out your screen. Up to 3 per round</td></tr>
+  </table>
+  <p style="margin:6pt 0 0;font-size:10.5pt;color:#556">Dodging a ball is worth nothing by itself. Your score never drops below 0.</p>
+
+  <h2>Combo bonus</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li>Catch gold or rainbow balls back to back to build a <b>bonus pot</b>.</li>
+        <li>Each catch after the first adds to the pot: <b>+1 per step for gold</b>, <b>+3 per step for rainbow</b>, at most <b>+5</b> per catch.</li>
+        <li>The pot is <b>banked</b> once 7 seconds pass with no new catch and no hits, or when time runs out.</li>
+        <li><b>Getting hit by anything bad loses the whole pot.</b></li>
+        <li>A combo needs at least 2 catches to pay out.</li>
+      </ul>
+    </div>
+    <div>
+      <table class="combo">
+        <tr><th>Catch in a row</th><th style="text-align:right">Gold adds</th><th style="text-align:right">Rainbow adds</th></tr>
+        <tr><td>1st</td><td class="n">0</td><td class="n">0</td></tr>
+        <tr><td>2nd</td><td class="n">+1</td><td class="n">+3</td></tr>
+        <tr><td>3rd</td><td class="n">+2</td><td class="n">+5</td></tr>
+        <tr><td>4th</td><td class="n">+3</td><td class="n">+5</td></tr>
+        <tr><td>5th</td><td class="n">+4</td><td class="n">+5</td></tr>
+        <tr><td>6th and up</td><td class="n">+5</td><td class="n">+5</td></tr>
+      </table>
+      <p style="margin:6pt 0 0;font-size:10.5pt;color:#556">Example: 3 golds in a row = 15 base + 3 bonus (0+1+2) = <b>18</b>, if you bank it.</p>
+    </div>
+  </div>
+
+  <p class="foot">Bonus points are paid on top of the base points for each catch.</p>
+</body>
+</html>

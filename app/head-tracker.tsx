@@ -13,14 +13,23 @@ import * as THREE from "three";
 const WS_URL = "ws://localhost:8787";
 const DEG = 180 / Math.PI;
 const SMOOTHING = 0.35; // 0..1, higher = snappier
-const ROUND_SECONDS = 120;
+const ROUND_SECONDS = 45;
+// When the rainbow / evil planes first show up, and the gap before a possible repeat.
+// Tuned for a 45s round: first one lands 11–32s in, a repeat (50%) comes 8–16s later.
+const PLANE_FIRST_MIN = 11;
+const PLANE_FIRST_RANGE = 21;
+const PLANE_REPEAT_MIN = 8;
+const PLANE_REPEAT_RANGE = 8;
+const firstPlaneAt = () => PLANE_FIRST_MIN + Math.random() * PLANE_FIRST_RANGE;
+const repeatPlaneAt = (now: number) =>
+  Math.random() < 0.5 ? now + PLANE_REPEAT_MIN + Math.random() * PLANE_REPEAT_RANGE : Infinity;
 const SURVIVE_INTERVAL = 0.5; // +1 point this often just for staying in the game
 
 // What touching each ball does to your score. You don't get anything for dodging.
 type Kind = "snow" | "gold" | "coal" | "rainbow" | "ice" | "evil";
 const HIT_POINTS: Record<Kind, number> = { snow: -3, coal: -10, gold: 5, rainbow: 10, ice: -5, evil: -15 };
 // Super evil snowball: black, glaring, zigzags like the rainbow. Same schedule as the
-// rainbow: one guaranteed between 30–85s, then a 50% chance of another 22–42s later,
+// rainbow: one guaranteed early-to-mid round, then a 50% chance of another a bit later,
 // up to MAX_EVILS per round.
 const MAX_EVILS = 3;
 const EVIL_WEAVE = 2.5; // side-to-side swing
@@ -32,19 +41,21 @@ const GOLD_CHANCE = 0.12;
 const COAL_CHANCE = 0.18;
 // Coal gets rarer late in the round (busy screen + dizzy = rough FPS and a hit chain).
 // Tapers linearly from COAL_CHANCE at COAL_TAPER_START down to COAL_CHANCE_END.
-const COAL_TAPER_START = 60;
-const COAL_TAPER_END = 105;
+const COAL_TAPER_START = 22;
+const COAL_TAPER_END = 39;
 const COAL_CHANCE_END = 0.08;
 const coalChanceAt = (t: number) => {
   const k = Math.max(0, Math.min(1, (t - COAL_TAPER_START) / (COAL_TAPER_END - COAL_TAPER_START)));
   return COAL_CHANCE + (COAL_CHANCE_END - COAL_CHANCE) * k;
 };
 // Ice shards: fast, low, no arc. Phase in after ICE_START seconds up to ICE_MAX_CHANCE.
-const ICE_START = 40;
+const ICE_START = 15;
+const ICE_RAMP = 22; // seconds to reach ICE_MAX_CHANCE
 const ICE_MAX_CHANCE = 0.06;
 const ICE_SPEED = 1.25; // × normal speed
 // Double shots: two cannons fire together. Phase in after DOUBLE_START.
-const DOUBLE_START = 45;
+const DOUBLE_START = 17;
+const DOUBLE_RAMP = 24; // seconds to reach DOUBLE_MAX_CHANCE
 const DOUBLE_MAX_CHANCE = 0.18;
 // Aimed shots: cannons swivel. Some shots go where you are (with a little lead),
 // the rest land at a random X, so sitting between lanes is never safe.
@@ -677,9 +688,9 @@ export default function HeadTracker() {
     let elapsed = 0;
     let surviveAcc = 0;
     let rainbows = 0;
-    let nextRainbowAt = 30 + Math.random() * 55;
+    let nextRainbowAt = firstPlaneAt();
     let evils = 0;
-    let nextEvilAt = 30 + Math.random() * 55;
+    let nextEvilAt = firstPlaneAt();
     let whiteout = 0;
     let dizzy = 0;
     let dizzyShown = false;
@@ -860,7 +871,7 @@ export default function HeadTracker() {
     };
 
     const pickKind = (): Kind => {
-      const iceChance = elapsed < ICE_START ? 0 : Math.min(ICE_MAX_CHANCE, ((elapsed - ICE_START) / 60) * ICE_MAX_CHANCE);
+      const iceChance = elapsed < ICE_START ? 0 : Math.min(ICE_MAX_CHANCE, ((elapsed - ICE_START) / ICE_RAMP) * ICE_MAX_CHANCE);
       const coalChance = coalChanceAt(elapsed);
       const roll = Math.random();
       if (roll < GOLD_CHANCE) return "gold";
@@ -882,13 +893,13 @@ export default function HeadTracker() {
         spawnEvil(speed)
       ) {
         evils += 1;
-        nextEvilAt = Math.random() < 0.5 ? elapsed + 22 + Math.random() * 20 : Infinity;
+        nextEvilAt = repeatPlaneAt(elapsed);
         return;
       }
       launch(pickKind(), lane, speed);
       // Sometimes a second cannon fires at the same time.
       const doubleChance =
-        elapsed < DOUBLE_START ? 0 : Math.min(DOUBLE_MAX_CHANCE, ((elapsed - DOUBLE_START) / 65) * DOUBLE_MAX_CHANCE);
+        elapsed < DOUBLE_START ? 0 : Math.min(DOUBLE_MAX_CHANCE, ((elapsed - DOUBLE_START) / DOUBLE_RAMP) * DOUBLE_MAX_CHANCE);
       if (Math.random() < doubleChance) {
         const others = [0, 1, 2, 3].filter((l) => l !== lane && !pending.some((p) => p.lane === l));
         if (others.length) {
@@ -1112,9 +1123,9 @@ export default function HeadTracker() {
       elapsed = 0;
       surviveAcc = 0;
       rainbows = 0;
-      nextRainbowAt = 30 + Math.random() * 55;
+      nextRainbowAt = firstPlaneAt();
       evils = 0;
-      nextEvilAt = 30 + Math.random() * 55;
+      nextEvilAt = firstPlaneAt();
       giantDone = false;
       finaleHold = 0;
       jumpY = 0;
@@ -1349,7 +1360,7 @@ export default function HeadTracker() {
             spawnRainbow(speed)
           ) {
             rainbows += 1;
-            nextRainbowAt = Math.random() < 0.5 ? elapsed + 22 + Math.random() * 20 : Infinity;
+            nextRainbowAt = repeatPlaneAt(elapsed);
             spawnIn = 1.1; // breathing room after the rainbow wave
           } else {
             spawn(speed);
@@ -1640,7 +1651,7 @@ export default function HeadTracker() {
       {phase === "ready" && (
         <div className={styles.over}>
           <div className={styles.overCard}>
-            <div className={styles.overLabel}>Two minutes. Tilt to move.</div>
+            <div className={styles.overLabel}>45 seconds. Tilt to move.</div>
             <div className={styles.title}>Boss Winter Madness</div>
             <ul className={styles.legend}>
               <li>
