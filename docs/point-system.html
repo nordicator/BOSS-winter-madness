@@ -2,82 +2,247 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Boss Winter Madness: Point System</title>
+<title>Boss Winter Madness: Points</title>
 <style>
-  @page { size: Letter; margin: 0.6in; }
-  * { box-sizing: border-box; }
-  body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: #1f2a35; margin: 0; font-size: 12pt; line-height: 1.35; }
-  h1 { font-size: 26pt; margin: 0 0 2pt; letter-spacing: -0.5pt; }
-  .sub { font-size: 12pt; color: #556; margin: 0 0 16pt; }
-  h2 { font-size: 13pt; text-transform: uppercase; letter-spacing: 1pt; color: #556; margin: 18pt 0 6pt; border-bottom: 1.5pt solid #1f2a35; padding-bottom: 3pt; }
-  table { width: 100%; border-collapse: collapse; }
-  td { padding: 7pt 6pt; border-bottom: 0.75pt solid #d5dbe1; vertical-align: middle; }
-  td.icon { width: 34pt; text-align: center; }
-  td.name { width: 120pt; font-weight: 700; }
-  td.pts { width: 62pt; text-align: right; font-weight: 800; font-size: 15pt; font-variant-numeric: tabular-nums; }
-  .good { color: #1d7a3a; } .bad { color: #b3261e; } .zero { color: #778; }
-  td.what { color: #333; }
-  .sw { display: inline-block; width: 18pt; height: 18pt; border-radius: 50%; vertical-align: middle;
-        -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .time { box-shadow: inset 0 0 0 1.5pt rgba(31,42,53,.55); background: conic-gradient(rgba(31,42,53,.55) 0 25%, transparent 25%); }
-  .snow { background: #fff; box-shadow: inset 0 0 0 1pt rgba(31,42,53,.35); }
-  .ice { background: linear-gradient(135deg, #e8f6ff, #8fd0ff 55%, #4fa3e8); border-radius: 3pt; transform: rotate(45deg) scale(.8); }
-  .coal { background: #1b1b1e; box-shadow: inset 0 -2pt 0 #6a1408; border-radius: 3pt; }
-  .evil { background: radial-gradient(circle at 35% 35%, #3a3346, #0d0b12 60%); box-shadow: 0 0 0 3pt rgba(90,20,120,.3); }
-  .gold { background: radial-gradient(circle at 35% 35%, #ffe6a0, #f2b230 60%, #c78a12); }
-  .rainbow { background: conic-gradient(#ff5d5d, #ffb84d, #ffe95c, #5fdc7a, #4fb6ff, #9c6bff, #ff5d5d); }
-  .giant { width: 26pt; height: 26pt; background: radial-gradient(circle at 35% 35%, #fff, #dfe8f0 70%, #b9c6d2); box-shadow: inset 0 0 0 1pt rgba(31,42,53,.3); }
-  .combo td { padding: 5pt 6pt; }
-  .combo th { text-align: left; font-size: 10pt; color: #556; padding: 4pt 6pt; border-bottom: 0.75pt solid #1f2a35; }
-  .combo td.n { text-align: right; font-variant-numeric: tabular-nums; }
-  ul { margin: 4pt 0 0; padding-left: 16pt; } li { margin: 3pt 0; }
-  .cols { display: flex; gap: 18pt; } .cols > div { flex: 1; }
-  .foot { margin-top: 16pt; font-size: 9.5pt; color: #778; }
+  @page { size: Letter; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: "Geist", "Helvetica Neue", Helvetica, Arial, sans-serif; color: #1f2a35; background: #ece2e6; }
+  .serif { font-family: "Instrument Serif", Georgia, "Times New Roman", serif; font-weight: 400; }
+  .page { position: relative; width: 8.5in; height: 11in; overflow: hidden;
+    background: linear-gradient(to bottom, #27406e 0%, #5f7fb6 14%, #a9b2d4 21%, #e8c2bf 25.5%, #f8cfae 27%, #f4dccb 29%, #ece2e6 45%, #ece2e6 100%); }
+
+  /* HUD, like in the game */
+  .hud { position: absolute; top: 0.38in; left: 0.5in; right: 0.5in; display: flex; justify-content: space-between; align-items: baseline; color: #f4f7fa; }
+  .hud .score { display: flex; align-items: baseline; gap: 8pt; }
+  .hud .score b { font-size: 50pt; line-height: .8; letter-spacing: -0.02em; }
+  .hud .score span, .hud .lbl { font-size: 10pt; letter-spacing: .04em; opacity: .75; }
+  .hud .timer { font-size: 32pt; line-height: 1; }
+
+  .snow { position: absolute; inset: 0; pointer-events: none; }
+  .hills { position: absolute; left: 0; right: 0; top: 2.05in; height: 1.3in; }
+
+  .head { position: absolute; top: 1.15in; left: 0; right: 0; text-align: center; }
+  .head .lbl { font-size: 11pt; letter-spacing: .06em; color: rgba(244,247,250,.85); }
+  .head h1 { font-size: 50pt; line-height: .95; letter-spacing: -0.02em; color: #fff; text-shadow: 0 2pt 10pt rgba(39,64,110,.45); }
+
+  .planes { position: absolute; top: 1.9in; left: 0; right: 0; height: 1in; }
+
+  .board { position: absolute; top: 3.25in; left: 0.5in; right: 0.5in; display: grid; grid-template-columns: 1fr 1fr; gap: 14pt; }
+  .col h2 { font-size: 26pt; line-height: 1; margin: 0 0 8pt 4pt; }
+  .col.good h2 { color: #b07a06; }
+  .col.bad h2 { color: #b8352a; }
+  .item { display: flex; align-items: center; gap: 10pt; background: rgba(255,255,255,.72); border-radius: 14pt; padding: 8pt 14pt 8pt 8pt; margin-bottom: 9pt; height: 0.98in;
+    box-shadow: 0 1.5pt 0 rgba(31,42,53,.08); }
+  .item svg.ic { width: 0.82in; height: 0.82in; flex: none; }
+  .item .txt { flex: 1; }
+  .item .name { font-size: 15pt; font-weight: 700; line-height: 1.1; }
+  .item .quip { font-size: 10pt; color: rgba(31,42,53,.6); margin-top: 2pt; line-height: 1.25; }
+  .item .pts { font-size: 46pt; line-height: .8; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .good .pts { color: #b07a06; }
+  .bad .pts { color: #b8352a; }
+  .pts small { font-size: 15pt; letter-spacing: 0; }
+
+  .combo { position: absolute; left: 0.5in; right: 0.5in; bottom: 0.95in; display: flex; align-items: center; gap: 12pt;
+    background: #1f2a35; color: #f4f7fa; border-radius: 14pt; padding: 12pt 18pt; }
+  .combo .bar { width: 0.55in; height: 0.55in; border-radius: 50%; flex: none;
+    background: conic-gradient(#e0453a, #e08a1f, #c9b11a, #3aa35a, #2f86d6, #7a4fd6, #e0453a); box-shadow: 0 0 0 4pt rgba(255,255,255,.12); }
+  .combo b.serif { font-size: 22pt; display: block; line-height: 1; margin-bottom: 2pt; }
+  .combo p { font-size: 11pt; color: rgba(244,247,250,.82); }
+
+  .foot { position: absolute; left: 0; right: 0; bottom: 0.42in; text-align: center; font-size: 10pt; color: rgba(31,42,53,.55); letter-spacing: .03em; }
+  .foot kbd { font-family: "Geist Mono", Menlo, monospace; font-size: 9pt; background: rgba(31,42,53,.1); border-radius: 4pt; padding: 1pt 5pt; }
 </style>
 </head>
 <body>
-  <h1>Boss Winter Madness</h1>
-  <p class="sub">Point system · 45-second round · tilt your head to move, jump for the finale</p>
+<div class="page">
 
-  <h2>What everything is worth</h2>
-  <table>
-    <tr><td class="icon"><span class="sw time"></span></td><td class="name">Staying in the game</td><td class="pts good">+1</td><td class="what">Every half second you're playing (about +90 over a full round)</td></tr>
-    <tr><td class="icon"><span class="sw gold"></span></td><td class="name">Gold ball</td><td class="pts good">+5</td><td class="what">Catch it with your face. Starts or grows a combo</td></tr>
-    <tr><td class="icon"><span class="sw rainbow"></span></td><td class="name">Rainbow ball</td><td class="pts good">+10</td><td class="what">Dropped by the bulldog pilot's plane. Fast and zigzags. One is guaranteed each round, up to 3 max. Grows a combo</td></tr>
-    <tr><td class="icon"><span class="sw giant"></span></td><td class="name">The Big One (finale)</td><td class="pts good">+20</td><td class="what">Covers every lane at the end of the round. Jump for real (or press ↑ / W) when it says <b>JUMP!</b> to clear it</td></tr>
-    <tr><td class="icon"></td><td class="name">Flattened by the Big One</td><td class="pts zero">0</td><td class="what">Mistimed the jump. No penalty, but no +20</td></tr>
-    <tr><td class="icon"><span class="sw snow"></span></td><td class="name">Snowball</td><td class="pts bad">−3</td><td class="what">Whites out your screen for a moment</td></tr>
-    <tr><td class="icon"><span class="sw ice"></span></td><td class="name">Ice shard</td><td class="pts bad">−5</td><td class="what">Fast and low. Freezes your screen (brain freeze)</td></tr>
-    <tr><td class="icon"><span class="sw coal"></span></td><td class="name">Coal</td><td class="pts bad">−10</td><td class="what">Makes you dizzy for a couple of seconds</td></tr>
-    <tr><td class="icon"><span class="sw evil"></span></td><td class="name">Evil snowball</td><td class="pts bad">−15</td><td class="what">Dropped by the villain plane, zigzags at you, blacks out your screen. Up to 3 per round</td></tr>
-  </table>
-  <p style="margin:6pt 0 0;font-size:10.5pt;color:#556">Dodging a ball is worth nothing by itself. Your score never drops below 0.</p>
+  <!-- shared drawings -->
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <radialGradient id="gSnow" cx="38%" cy="32%" r="70%"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#f7fbff"/><stop offset="1" stop-color="#c4d0de"/></radialGradient>
+      <radialGradient id="gGold" cx="35%" cy="32%" r="70%"><stop offset="0" stop-color="#ffe6a0"/><stop offset=".55" stop-color="#ffc94a"/><stop offset="1" stop-color="#c78a12"/></radialGradient>
+      <radialGradient id="gHaloGold"><stop offset=".45" stop-color="#ffd877" stop-opacity=".75"/><stop offset="1" stop-color="#ffd877" stop-opacity="0"/></radialGradient>
+      <radialGradient id="gHaloWhite"><stop offset=".45" stop-color="#ffffff" stop-opacity=".9"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+      <radialGradient id="gHaloEvil"><stop offset=".4" stop-color="#4a0f66" stop-opacity=".7"/><stop offset="1" stop-color="#4a0f66" stop-opacity="0"/></radialGradient>
+      <linearGradient id="gRainbow" x1="0" x2="1" y1="0" y2="0">
+        <stop offset="0" stop-color="hsl(0,95%,60%)"/><stop offset=".167" stop-color="hsl(60,95%,60%)"/><stop offset=".333" stop-color="hsl(120,95%,60%)"/>
+        <stop offset=".5" stop-color="hsl(180,95%,60%)"/><stop offset=".667" stop-color="hsl(240,95%,60%)"/><stop offset=".833" stop-color="hsl(300,95%,60%)"/><stop offset="1" stop-color="hsl(360,95%,60%)"/>
+      </linearGradient>
+      <radialGradient id="gShine" cx="35%" cy="30%" r="60%"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></radialGradient>
+      <linearGradient id="gIce" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8f6ff"/><stop offset=".55" stop-color="#8fd0ff"/><stop offset="1" stop-color="#4fa3e8"/></linearGradient>
+      <radialGradient id="gEvil" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#3a3346"/><stop offset=".6" stop-color="#0d0b12"/><stop offset="1" stop-color="#0d0b12"/></radialGradient>
+      <radialGradient id="gEmber" cx="50%" cy="80%" r="60%"><stop offset="0" stop-color="#ff5a1f" stop-opacity=".9"/><stop offset="1" stop-color="#6a1408" stop-opacity="0"/></radialGradient>
 
-  <h2>Combo bonus</h2>
-  <div class="cols">
-    <div>
-      <ul>
-        <li>Catch gold or rainbow balls back to back to build a <b>bonus pot</b>.</li>
-        <li>Each catch after the first adds to the pot: <b>+1 per step for gold</b>, <b>+3 per step for rainbow</b>, at most <b>+5</b> per catch.</li>
-        <li>The pot is <b>banked</b> once 7 seconds pass with no new catch and no hits, or when time runs out.</li>
-        <li><b>Getting hit by anything bad loses the whole pot.</b></li>
-        <li>A combo needs at least 2 catches to pay out.</li>
-      </ul>
+      <!-- Biplane, side view, nose left. Colours come from CSS vars so hero and villain share it. -->
+      <symbol id="plane" viewBox="0 0 220 110">
+        <path d="M150 70 q30 -6 52 -26 l6 2 q-6 26 -40 40 z" fill="var(--scarf)" opacity=".95"/>
+        <rect x="40" y="26" width="120" height="9" rx="4.5" fill="var(--wing)"/>
+        <line x1="70" y1="35" x2="66" y2="72" stroke="var(--metal)" stroke-width="3"/>
+        <line x1="130" y1="35" x2="126" y2="72" stroke="var(--metal)" stroke-width="3"/>
+        <path d="M30 62 q0 -16 18 -18 l120 2 q22 4 34 -14 l6 0 l-4 34 q-8 8 -26 8 l-130 2 q-18 -2 -18 -14 z" fill="var(--body)"/>
+        <path d="M188 30 l12 -16 l6 0 l-2 20 z" fill="var(--body)"/>
+        <rect x="44" y="70" width="128" height="9" rx="4.5" fill="var(--wing)"/>
+        <circle cx="92" cy="74.5" r="7" fill="var(--body)"/><circle cx="92" cy="74.5" r="3" fill="var(--wing)"/>
+        <circle cx="72" cy="94" r="8" fill="#23252b"/><line x1="72" y1="94" x2="80" y2="78" stroke="var(--metal)" stroke-width="3"/>
+        <rect x="18" y="47" width="12" height="20" rx="4" fill="var(--metal)"/>
+        <ellipse cx="14" cy="57" rx="4" ry="30" fill="var(--prop)" opacity=".85"/>
+        <!-- bulldog pilot -->
+        <circle cx="108" cy="36" r="15" fill="#c99366"/>
+        <ellipse cx="100" cy="42" rx="9" ry="6.5" fill="#e6c2a0"/>
+        <circle cx="96" cy="40" r="2.6" fill="#2a1d1a"/>
+        <path d="M98 20 q12 -8 24 4 l-2 8 q-10 -6 -22 -4 z" fill="var(--leather)"/>
+        <rect x="98" y="27" width="20" height="8" rx="4" fill="var(--goggles)" stroke="var(--leather)" stroke-width="2"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <!-- falling snow -->
+  <svg class="snow" viewBox="0 0 850 1100" preserveAspectRatio="none">
+    <g fill="#fff" opacity=".85">
+      <circle cx="40" cy="60" r="3"/><circle cx="120" cy="190" r="2.2"/><circle cx="210" cy="40" r="2.6"/><circle cx="300" cy="230" r="2"/>
+      <circle cx="380" cy="110" r="3"/><circle cx="470" cy="260" r="2.4"/><circle cx="560" cy="70" r="2"/><circle cx="640" cy="210" r="3"/>
+      <circle cx="720" cy="140" r="2.2"/><circle cx="800" cy="50" r="2.8"/><circle cx="820" cy="250" r="2"/><circle cx="30" cy="270" r="2.4"/>
+      <circle cx="170" cy="120" r="1.8"/><circle cx="520" cy="170" r="1.8"/><circle cx="760" cy="290" r="2.4"/><circle cx="260" cy="300" r="2"/>
+    </g>
+  </svg>
+
+  <!-- snowy hills and pines at sunset -->
+  <svg class="hills" viewBox="0 0 850 130" preserveAspectRatio="none">
+    <path d="M0 70 L90 30 L170 62 L260 18 L350 58 L430 34 L520 66 L610 22 L700 56 L780 30 L850 52 L850 130 L0 130 Z" fill="#a9b2d4" opacity=".55"/>
+    <path d="M0 92 Q140 58 300 86 T600 80 T850 76 L850 130 L0 130 Z" fill="#f7fbff"/>
+    <g fill="#3a5a4a">
+      <path d="M60 90 l12 -34 l12 34 z"/><path d="M84 92 l9 -26 l9 26 z"/>
+      <path d="M720 82 l12 -36 l12 36 z"/><path d="M748 84 l9 -26 l9 26 z"/><path d="M770 83 l7 -20 l7 20 z"/>
+    </g>
+    <path d="M0 108 Q200 90 430 104 T850 98 L850 130 L0 130 Z" fill="#ece2e6"/>
+  </svg>
+
+  <div class="hud">
+    <div class="score"><b class="serif">0</b><span>points</span></div>
+    <div class="timer serif">0:45</div>
+  </div>
+
+  <div class="planes">
+    <svg style="position:absolute;left:0.35in;top:0.05in;width:1.45in;height:0.73in;--body:#cf3a30;--wing:#f4e7cc;--metal:#c9ccd2;--prop:#7a4a26;--leather:#6b3f22;--goggles:#ffb347;--scarf:#f5f0e6"><use href="#plane"/></svg>
+    <svg style="position:absolute;right:0.35in;top:0.05in;width:1.45in;height:0.73in;transform:scaleX(-1);--body:#1c1424;--wing:#3a2a4a;--metal:#5a5560;--prop:#1a1a1e;--leather:#111014;--goggles:#ff2a2a;--scarf:#8a1020"><use href="#plane"/></svg>
+  </div>
+
+  <div class="head">
+    <div class="lbl">45 seconds. Tilt to move.</div>
+    <h1 class="serif">Boss Winter Madness</h1>
+  </div>
+
+  <div class="board">
+    <div class="col good">
+      <h2 class="serif">Catch these</h2>
+
+      <div class="item">
+        <svg class="ic" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="34" fill="#fff" stroke="#2b3a4d" stroke-width="3" opacity=".9"/>
+          <path d="M50 50 L50 16 A34 34 0 0 1 84 50 Z" fill="#b07a06"/>
+          <circle cx="50" cy="50" r="4" fill="#1f2a35"/>
+        </svg>
+        <div class="txt"><div class="name">Just staying alive</div><div class="quip">every half second</div></div>
+        <div class="pts serif">+1</div>
+      </div>
+
+      <div class="item">
+        <svg class="ic" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="46" fill="url(#gHaloGold)"/>
+          <polygon points="50,20 76,35 76,65 50,80 24,65 24,35" fill="url(#gGold)" stroke="#c78a12" stroke-width="1.5"/>
+          <path d="M50 20 L50 50 L76 35 M50 50 L24 35 M50 50 L50 80 M50 50 L76 65 M50 50 L24 65" stroke="#fff3c9" stroke-width="1.2" opacity=".6" fill="none"/>
+          <circle cx="40" cy="36" r="6" fill="#fff" opacity=".7"/>
+        </svg>
+        <div class="txt"><div class="name">Gold</div><div class="quip">shiny! head-butt it</div></div>
+        <div class="pts serif">+5</div>
+      </div>
+
+      <div class="item">
+        <svg class="ic" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="47" fill="url(#gHaloWhite)"/>
+          <circle cx="50" cy="50" r="28" fill="url(#gRainbow)"/>
+          <circle cx="50" cy="50" r="28" fill="url(#gShine)"/>
+          <path d="M8 78 q14 -12 22 0 t22 0" stroke="#1f2a35" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".35"/>
+        </svg>
+        <div class="txt"><div class="name">Rainbow</div><div class="quip">dropped by the bulldog pilot. Fast and wiggly</div></div>
+        <div class="pts serif">+10</div>
+      </div>
+
+      <div class="item">
+        <svg class="ic" viewBox="0 0 100 100">
+          <g stroke="#c4d0de" stroke-width="1">
+            <circle cx="52" cy="60" r="34" fill="url(#gSnow)"/>
+            <circle cx="30" cy="44" r="16" fill="url(#gSnow)"/>
+            <circle cx="72" cy="38" r="15" fill="url(#gSnow)"/>
+            <circle cx="56" cy="30" r="13" fill="url(#gSnow)"/>
+          </g>
+          <path d="M14 24 l8 -14 l8 14 h-5 v10 h-6 v-10 z" fill="#b07a06"/>
+        </svg>
+        <div class="txt"><div class="name">Jump the Big One</div><div class="quip">the finale. Really jump when it says JUMP!</div></div>
+        <div class="pts serif">+20</div>
+      </div>
     </div>
-    <div>
-      <table class="combo">
-        <tr><th>Catch in a row</th><th style="text-align:right">Gold adds</th><th style="text-align:right">Rainbow adds</th></tr>
-        <tr><td>1st</td><td class="n">0</td><td class="n">0</td></tr>
-        <tr><td>2nd</td><td class="n">+1</td><td class="n">+3</td></tr>
-        <tr><td>3rd</td><td class="n">+2</td><td class="n">+5</td></tr>
-        <tr><td>4th</td><td class="n">+3</td><td class="n">+5</td></tr>
-        <tr><td>5th</td><td class="n">+4</td><td class="n">+5</td></tr>
-        <tr><td>6th and up</td><td class="n">+5</td><td class="n">+5</td></tr>
-      </table>
-      <p style="margin:6pt 0 0;font-size:10.5pt;color:#556">Example: 3 golds in a row = 15 base + 3 bonus (0+1+2) = <b>18</b>, if you bank it.</p>
+
+    <div class="col bad">
+      <h2 class="serif">Dodge these</h2>
+
+      <div class="item">
+        <svg class="ic" viewBox="0 0 100 100">
+          <circle cx="46" cy="56" r="30" fill="#2b3a4d"/><circle cx="64" cy="36" r="19" fill="#2b3a4d"/>
+          <circle cx="46" cy="56" r="27.5" fill="url(#gSnow)"/><circle cx="64" cy="36" r="16.5" fill="url(#gSnow)"/>
+        </svg>
+        <div class="txt"><div class="name">Snowball</div><div class="quip">splat! you can't see</div></div>
+        <div class="pts serif">−3</div>
+      </div>
+
+      <div class="item">
+        <svg class="ic" viewBox="0 0 100 100">
+          <polygon points="50,8 70,46 50,92 30,46" fill="url(#gIce)" stroke="#4fa3e8" stroke-width="1.5"/>
+          <path d="M50 8 L50 92 M30 46 L70 46" stroke="#fff" stroke-width="1.5" opacity=".7"/>
+          <path d="M78 30 h14 M80 48 h12 M78 66 h14" stroke="#8fd0ff" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+        <div class="txt"><div class="name">Ice shard</div><div class="quip">fast, low. Brain freeze!</div></div>
+        <div class="pts serif">−5</div>
+      </div>
+
+      <div class="item">
+        <svg class="ic" viewBox="0 0 100 100">
+          <circle cx="50" cy="60" r="38" fill="url(#gEmber)"/>
+          <polygon points="50,18 80,36 76,72 46,84 20,64 24,32" fill="#1b1b1e"/>
+          <polygon points="66,22 82,30 78,46 64,40" fill="#2a2a30"/>
+          <path d="M24 64 L46 84 L76 72" stroke="#ff5a1f" stroke-width="3" fill="none" opacity=".85"/>
+          <path d="M50 18 L46 52 L76 72 M46 52 L20 64" stroke="#3a3a42" stroke-width="1.5" fill="none"/>
+        </svg>
+        <div class="txt"><div class="name">Coal</div><div class="quip">makes you dizzy</div></div>
+        <div class="pts serif">−10</div>
+      </div>
+
+      <div class="item">
+        <svg class="ic" viewBox="0 0 100 100">
+          <circle cx="50" cy="52" r="48" fill="url(#gHaloEvil)"/>
+          <circle cx="47" cy="56" r="30" fill="url(#gEvil)"/>
+          <circle cx="64" cy="34" r="17" fill="url(#gEvil)"/>
+          <ellipse cx="37" cy="56" rx="6" ry="4.2" fill="#ff2a2a"/><ellipse cx="57" cy="56" rx="6" ry="4.2" fill="#ff2a2a"/>
+          <path d="M28 44 L44 51" stroke="#050407" stroke-width="5" stroke-linecap="round"/>
+          <path d="M66 44 L50 51" stroke="#050407" stroke-width="5" stroke-linecap="round"/>
+          <path d="M38 70 q9 -6 18 0" stroke="#ff2a2a" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".8"/>
+        </svg>
+        <div class="txt"><div class="name">Evil snowball</div><div class="quip">from the villain plane. It's coming for you</div></div>
+        <div class="pts serif">−15</div>
+      </div>
     </div>
   </div>
 
-  <p class="foot">Bonus points are paid on top of the base points for each catch.</p>
+  <div class="combo">
+    <div class="bar"></div>
+    <div>
+      <b class="serif">Combo!</b>
+      <p>Catch gold and rainbows back to back for bonus points. Don't get hit for 7 seconds to bank it, or you lose it.</p>
+    </div>
+  </div>
+
+  <div class="foot">Tilt your head to move · <kbd>space</kbd> recenter · <kbd>enter</kbd> start</div>
+</div>
 </body>
 </html>
