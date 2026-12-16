@@ -63,10 +63,10 @@ const AIM_CHANCE_START = 0.25;
 const AIM_CHANCE_END = 0.45;
 // Difficulty ramp (t = seconds into the round).
 const SPEED_START = 7;
-const SPEED_RATE = 0.12;
+const SPEED_RATE = 0.14;
 const SPEED_MAX = 13;
 const INTERVAL_START = 1.35;
-const INTERVAL_RATE = 0.02;
+const INTERVAL_RATE = 0.023;
 const INTERVAL_MIN = 0.5;
 const speedAt = (t: number) => Math.min(SPEED_MAX, SPEED_START + t * SPEED_RATE);
 const intervalAt = (t: number) => Math.max(INTERVAL_MIN, INTERVAL_START - t * INTERVAL_RATE);
